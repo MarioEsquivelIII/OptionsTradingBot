@@ -1,0 +1,106 @@
+# OptionPilot local development stack.
+# One documented command:  `make up`  (or `docker compose up --build`).
+#
+# Services: postgres, redis, api (FastAPI), worker (background jobs), web (Next.js).
+# Live trading is DISABLED by default via .env (LIVE_TRADING_ENABLED=false).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-optionpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-optionpilot}
+      POSTGRES_DB: ${POSTGRES_DB:-optionpilot}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-optionpilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-optionpilot}:${POSTGRES_PASSWORD:-optionpilot}@postgres:5432/${POSTGRES_DB:-optionpilot}
+      ALEMBIC_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-optionpilot}:${POSTGRES_PASSWORD:-optionpilot}@postgres:5432/${POSTGRES_DB:-optionpilot}
+      REDIS_URL: redis://redis:6379/0
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m optionpilot.seed.run_seed &&
+             uvicorn optionpilot.api.main:app --host 0.0.0.0 --port 8000"
+    # Mount source so code changes apply on `docker compose restart api` (no rebuild).
+    volumes:
+      - ./apps/api:/app/apps/api
+      - ./packages:/app/packages
+      - ./infrastructure:/app/infrastructure
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-optionpilot}:${POSTGRES_PASSWORD:-optionpilot}@postgres:5432/${POSTGRES_DB:-optionpilot}
+      REDIS_URL: redis://redis:6379/0
+    command: python -m optionpilot.jobs.worker
+    volumes:
+      - ./apps/api:/app/apps/api
+      - ./packages:/app/packages
+      - ./infrastructure:/app/infrastructure
+    # The worker reuses the API image but runs no HTTP server, so the API's
+    # /healthz healthcheck doesn't apply here — disable it (otherwise the worker
+    # is wrongly reported "unhealthy"). Liveness is the scheduler process itself.
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  pgdata:

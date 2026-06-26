@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  color: #e8eaf0;
+  background-color: #0a0b0e;
+  /* Soft directional glow for depth — reads as "designed", not flat. */
+  background-image:
+    radial-gradient(820px 440px at 82% -8%, rgba(31, 201, 138, 0.1), transparent 60%),
+    radial-gradient(640px 380px at -5% 0%, rgba(70, 120, 230, 0.05), transparent 55%);
+  background-attachment: fixed;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(31, 201, 138, 0.26);
+}
+
+/* Tabular figures for aligned numbers */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Quiet, intentional scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a2f3a transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #242833;
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #313747;
+  background-clip: content-box;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-border/80 p-5 shadow-card;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 42%), #13151b;
+  }
+  .card-hover {
+    @apply transition-colors duration-200 hover:border-accent/40;
+  }
+
+  .kicker {
+    @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-accent;
+  }
+  .stat-label {
+    @apply text-[11px] font-medium uppercase tracking-[0.14em] text-muted;
+  }
+  .stat-value {
+    @apply font-mono text-[26px] font-semibold leading-none tracking-tight tnum;
+  }
+
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-border bg-panel2 px-3 py-1.5 text-sm text-[#d7dbe6] transition-colors hover:border-accent/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-accent {
+    @apply inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold text-[#04150e] shadow-glow transition disabled:cursor-not-allowed disabled:opacity-40;
+    background: linear-gradient(180deg, #2ad79a, #1bbd80);
+  }
+  .btn-accent:hover {
+    filter: brightness(1.06);
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border border-border bg-panel2/60 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-[#cdd3e0];
+  }
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  @apply rounded-md outline-none ring-2 ring-accent/60 ring-offset-2 ring-offset-bg;
+}
+
+table {
+  @apply w-full text-left text-sm;
+}
+th {
+  @apply border-b border-border pb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted;
+}
+td {
+  @apply border-b border-border/40 py-2.5;
+}
+tbody tr {
+  @apply transition-colors hover:bg-white/[0.015];
+}
